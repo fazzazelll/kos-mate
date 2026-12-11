@@ -1,0 +1,10 @@
+{
+  "name": "kosmate-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts.mjs serve",
+    "build": "node scripts.mjs build",
+    "check": "node --check app.js && node --check data.js && node --check api.js && node --check config.js && node --check scripts.mjs"
+  }
+}
