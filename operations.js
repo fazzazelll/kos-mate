@@ -2,7 +2,7 @@
 // Mode API memakai endpoint backend (docs/API_REFERENCE.md). Tanpa KOSMATE_API_BASE_URL, panel memakai
 // API tiruan di ops-demo.js dengan bentuk data dan alur status yang sama.
 import { renderAdmin } from './admin.js';
-import { demoAccounts, demoApi } from './ops-demo.js';
+import { demoApi } from './ops-demo.js';
 import { badge, bindForm, bookingBadge, day, empty, esc, filterForm, go, holdOver, labels, message, moment, openForm, pager, refresh, rupiah, timeline } from './ui.js';
 
 const base = '#/operasional';
@@ -46,52 +46,42 @@ function logout() {
 
 // ---------- Login ----------
 
+export async function enterStaff(source, result, signal) {
+  if (!staffRoles.includes(result.user.role)) throw Object.assign(new Error('role'), { roleRejected: true });
+  // managedProperties hanya dikirim API demo. Backend belum punya daftar properti untuk pengelola.
+  const next = { token: result.accessToken, user: result.user, properties: result.managedProperties ?? [] };
+  if (result.user.role === 'owner') {
+    const { data } = await source.getOwnerProperties(next.token, signal);
+    next.properties = data.map(({ id, name, listingStatus }) => ({ id: String(id), name, listingStatus }));
+  }
+  staff = next;
+  go(staff.properties.length ? route(staff.properties[0].id) : base);
+}
+
+export function leaveStaff() {
+  staff = null;
+  flash = null;
+}
+
 function loginView(app, api, signal) {
   document.title = 'Masuk operasional - Kos Mate';
-  const demo = !api;
   app.innerHTML = `<section class="wrap ops-login">
-    <p class="eyebrow">Panel operasional${demo ? ' · Data simulasi' : ''}</p>
+    <p class="eyebrow">Panel operasional</p>
     <h1 tabindex="-1">Kelola kos</h1>
     <p class="ops-lead">Untuk owner dan pengelola properti: kelola properti dan kamar, setujui booking, buat kontrak, cek inventaris, dan tangani keluhan. Admin platform mengatur akun dan pengelola.</p>
     ${flashHtml()}
-    ${demo ? `<div class="ops-role-grid">
-        <button type="button" data-demo="owner"><strong>Masuk sebagai owner</strong><span>${esc(demoAccounts.owner.name)} · 2 properti</span></button>
-        <button type="button" data-demo="property_admin"><strong>Masuk sebagai pengelola</strong><span>${esc(demoAccounts.property_admin.name)} · mengelola Rumah Meranti</span></button>
-        <button type="button" data-demo="platform_admin"><strong>Masuk sebagai admin platform</strong><span>${esc(demoAccounts.platform_admin.name)} · akun dan pengelola</span></button>
-      </div><p class="fine">Mode demo: semua perubahan hanya tersimpan sampai halaman dimuat ulang.</p>`
-    : `<form class="ops-card ops-form" id="ops-login">
+    <form class="ops-card ops-form" id="ops-login">
         <label>Email<input type="email" name="email" autocomplete="username" required></label>
         <label>Kata sandi<input type="password" name="password" autocomplete="current-password" required></label>
         <p class="form-error" role="alert" hidden></p>
         <button class="primary" type="submit">Masuk</button>
-      </form>`}
+      </form>
     <a class="back" href="#/">Kembali ke pencarian kos</a>
   </section>`;
   app.querySelector('h1').focus();
 
-  const start = async (result) => {
-    if (!staffRoles.includes(result.user.role)) throw Object.assign(new Error('role'), { roleRejected: true });
-    const next = { token: result.accessToken, user: result.user, properties: [] };
-    if (result.user.role === 'owner') {
-      const { data } = await client(api).getOwnerProperties(next.token, signal);
-      next.properties = data.map(({ id, name, listingStatus }) => ({ id: String(id), name, listingStatus }));
-    }
-    staff = next;
-    go(staff.properties.length ? route(staff.properties[0].id) : base);
-  };
-
-  for (const button of app.querySelectorAll('[data-demo]')) {
-    button.addEventListener('click', async () => {
-      try {
-        await start(await client(api).demoLogin(button.dataset.demo));
-      } catch (failure) {
-        flash = { text: message(failure), error: true };
-        refresh();
-      }
-    });
-  }
   const form = app.querySelector('#ops-login');
-  form?.addEventListener('submit', async (event) => {
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const button = form.querySelector('button');
     const error = form.querySelector('[role=alert]');
@@ -100,7 +90,7 @@ function loginView(app, api, signal) {
     button.textContent = 'Memproses…';
     error.hidden = true;
     try {
-      await start(await api.login(form.elements.email.value.trim(), form.elements.password.value));
+      await enterStaff(api, await api.login(form.elements.email.value.trim(), form.elements.password.value), signal);
     } catch (failure) {
       if (!form.isConnected) return;
       error.textContent = failure.roleRejected ? 'Panel ini untuk owner, pengelola properti, dan admin platform.'
@@ -185,7 +175,7 @@ function shell(app, api, propertyId, tab) {
       </label>
       <nav aria-label="Menu operasional">${tabs.map(([id, label]) =>
         `<a href="${route(propertyId, id)}"${id === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
-      <button class="text-button" type="button" data-ops-logout>Keluar</button>
+      ${api ? '<button class="text-button" type="button" data-ops-logout>Keluar</button>' : ''}
     </aside>
     <section class="ops-work">
       <header class="ops-head"><div><p class="eyebrow">${esc(property?.name ?? '')}</p><h1 tabindex="-1">${tabLabel}</h1></div><div class="ops-head-actions"></div></header>
@@ -197,7 +187,7 @@ function shell(app, api, propertyId, tab) {
   app.querySelector('[name=property]').addEventListener('change', (event) => {
     location.hash = event.target.value === '__add' ? base + '/tambah-properti' : route(event.target.value, tab === 'keluhan-detail' ? 'keluhan' : tab);
   });
-  app.querySelector('[data-ops-logout]').addEventListener('click', logout);
+  app.querySelector('[data-ops-logout]')?.addEventListener('click', logout);
   app.querySelector('h1').focus();
   return {
     panel: app.querySelector('.ops-panel'),
@@ -843,8 +833,8 @@ export async function renderOperations(app, hash, signal, api) {
       <h1 tabindex="-1">${title}</h1>${flashHtml()}
       ${isOwner ? createPropertyForm : addPropertyForm(api, signal)}
       <div class="ops-actions">${staff.properties.length ? `<a class="secondary" href="${route(staff.properties[0].id)}">Kembali</a>` : ''}
-      <button class="text-button" type="button" data-ops-logout>Keluar</button></div></section>`;
-    app.querySelector('[data-ops-logout]').addEventListener('click', logout);
+      ${api ? '<button class="text-button" type="button" data-ops-logout>Keluar</button>' : ''}</div></section>`;
+    app.querySelector('[data-ops-logout]')?.addEventListener('click', logout);
     if (isOwner) bindCreateProperty(app, api, signal);
     else bindAddProperty(app, api, signal);
     app.querySelector('h1').focus();

@@ -190,7 +190,10 @@ function createDemoApi() {
       const account = db.users.find(({ id }) => id === demoAccounts[role].id);
       if (account.accountStatus !== 'active') fail(403, 'ACCOUNT_NOT_ACTIVE', 'Akun demo ini sedang tidak aktif. Muat ulang halaman untuk mengembalikan data contoh.');
       if (account.role !== role) fail(403, 'FORBIDDEN', 'Role akun demo ini sudah diubah. Muat ulang halaman untuk mengembalikan data contoh.');
-      return { accessToken: 'demo:' + role, user: clone(demoAccounts[role]) };
+      return {
+        accessToken: 'demo:' + role, user: clone(demoAccounts[role]),
+        ...(role === 'property_admin' && { managedProperties: userView(account).managedProperties })
+      };
     },
     async getRoomTypes() { return clone(roomTypes); },
     async getOwnerProperties(token) {

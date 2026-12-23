@@ -142,13 +142,13 @@ export async function renderAdmin(app, { client, staff, demo, tab, query, signal
       <p class="ops-user">${esc(staff.user.name)}</p>
       <nav aria-label="Menu admin">${tabs.map(([id, label]) =>
         `<a href="${link(id)}"${id === current ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
-      <button class="text-button" type="button" data-ops-logout>Keluar</button>
+      ${demo ? '' : '<button class="text-button" type="button" data-ops-logout>Keluar</button>'}
     </aside>
     <section class="ops-work"><header class="ops-head"><h1 tabindex="-1">${title}</h1></header>
       ${flashHtml()}<div class="ops-panel ops-stack"><p role="status">Memuat…</p></div></section>
     <dialog class="ops-dialog" aria-labelledby="ops-dialog-title"></dialog>
   </div>`;
-  app.querySelector('[data-ops-logout]').addEventListener('click', logout);
+  app.querySelector('[data-ops-logout]')?.addEventListener('click', logout);
   app.querySelector('h1').focus();
   const panel = app.querySelector('.ops-panel');
   const form = (dialog, settings) => openForm(dialog, { ...settings, onDone(text) { setFlash(text); refresh(); }, onFailure });

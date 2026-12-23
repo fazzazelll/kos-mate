@@ -23,6 +23,7 @@ a { color: inherit; }
 button, select { cursor: pointer; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 3px solid #6d43d2; outline-offset: 4px; }
+h1[tabindex="-1"]:focus { outline: none; }
 .wrap { width: min(1200px, calc(100% - 64px)); margin-inline: auto; }
 
 .top { background: var(--surface); border-bottom: 1px solid var(--line); }

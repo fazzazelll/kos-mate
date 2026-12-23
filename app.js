@@ -1,16 +1,18 @@
 import { facilities, findProperties, availableRooms, getProperty, simulateBooking } from './data.js';
 import { addRentalMonths, createApi } from './api.js';
 import { apiBaseUrl } from './config.js';
-import { renderOperations } from './operations.js';
-import { demoAccounts, demoApi } from './ops-demo.js';
+import { enterStaff, leaveStaff, renderOperations } from './operations.js';
+import { demoApi } from './ops-demo.js';
+import { renderRolePicker, renderWrongRole, roleBadge } from './roles.js';
 import { renderTenant, tenantRoute } from './tenant.js';
-import { bindForm, esc as escapeHtml, rupiah } from './ui.js';
+import { bindForm, esc as escapeHtml, go, rupiah } from './ui.js';
 
 const app = document.querySelector('#app');
 const booking = document.querySelector('#booking');
 const accountNav = document.querySelector('#account-nav');
 const api = apiBaseUrl ? createApi(apiBaseUrl) : null;
 let session = null;
+let demoRole = null; // Hanya mode demo: satu role aktif pada satu waktu.
 const attempts = new Map();
 if (api) {
   document.querySelector('.demo').hidden = true;
@@ -27,12 +29,42 @@ let resultsRequest;
 const tags = (list) => list.map((name) => '<span>' + escapeHtml(name) + '</span>').join('');
 
 function updateAccountNav() {
+  if (!api) {
+    updateRoleHeader();
+    return;
+  }
   accountNav.innerHTML = `<a class="account-link" href="#/booking-saya">Booking Saya</a>
     <button class="secondary" type="button">${session ? 'Keluar' : 'Masuk'}</button>`;
   accountNav.querySelector('button').addEventListener('click', () => {
     if (session) endSession();
     else openLogin();
   });
+}
+
+function updateRoleHeader() {
+  const pill = document.querySelector('.demo');
+  document.querySelector('#operations-link').hidden = true;
+  if (demoRole) document.body.dataset.roleTheme = demoRole;
+  else delete document.body.dataset.roleTheme;
+  pill.innerHTML = demoRole ? roleBadge(demoRole) : 'Demo<span class="demo-detail"> · Data simulasi</span>';
+  const links = !demoRole ? [] : demoRole === 'tenant'
+    ? [['#/', 'Cari kos', !location.hash || location.hash === '#/' || location.hash.startsWith('#/kos/')], ['#/booking-saya', 'Booking Saya', tenantRoute.test(location.hash)]]
+    : [['#/operasional', 'Panel', isOperations(location.hash)]];
+  accountNav.innerHTML = links.map(([href, text, current]) => `<a class="account-link" href="${href}"${current ? ' aria-current="page"' : ''}>${text}</a>`).join('') +
+    (location.hash === '#/role' || (!demoRole && !location.hash) ? '' : `<a class="secondary role-switch" href="#/role">${demoRole ? 'Ganti role' : 'Pilih role'}</a>`);
+}
+
+async function chooseRole(role, hash = '#/') {
+  const result = await demoApi.demoLogin(role);
+  session = null;
+  leaveStaff();
+  demoRole = role;
+  if (role === 'tenant') {
+    startSession(result);
+    go(hash);
+  } else {
+    await enterStaff(demoApi, result);
+  }
 }
 
 function endSession() {
@@ -127,13 +159,8 @@ function openLogin() {
   };
   booking.innerHTML = `<div class="dialog-heading"><h2 id="booking-title">Masuk ke Kos Mate</h2>
     <form method="dialog"><button class="close" type="submit" aria-label="Tutup">×</button></form></div>
-    ${api ? accountForms : `<p>Mode demo memakai akun contoh. Perubahan hilang saat halaman dimuat ulang.</p>
-      <button class="primary" type="button" data-demo-login>Masuk sebagai ${escapeHtml(demoAccounts.tenant.name)}</button>`}`;
-  if (api) bindAccountForms(booking, finish);
-  else booking.querySelector('[data-demo-login]').addEventListener('click', async () => {
-    startSession(await demoApi.demoLogin('tenant'));
-    finish();
-  });
+    ${accountForms}`;
+  bindAccountForms(booking, finish);
   booking.showModal();
 }
 
@@ -297,6 +324,15 @@ function localDate() {
 }
 
 function openBooking(property, room) {
+  if (!api && demoRole !== 'tenant') {
+    booking.innerHTML = `<div class="dialog-heading"><h2 id="booking-title">Booking untuk penyewa</h2>
+      <form method="dialog"><button class="close" type="submit" aria-label="Tutup">×</button></form></div>
+      <p>Hanya role penyewa yang bisa mengajukan booking.</p>
+      <button class="primary" type="button">Lanjut sebagai penyewa</button>`;
+    booking.querySelector('.primary').addEventListener('click', () => chooseRole('tenant', location.hash));
+    booking.showModal();
+    return;
+  }
   booking.innerHTML = `<div class="dialog-heading"><h2 id="booking-title">${api ? 'Booking kamar' : 'Simulasi booking'}</h2>
     <form method="dialog"><button class="close" type="submit" aria-label="Tutup">×</button></form></div>
     <p>${escapeHtml(property.name)} · ${escapeHtml(room.name)}</p>
@@ -487,14 +523,38 @@ function showPropertyMessage(message, retry = false) {
   app.querySelector('h1').focus();
 }
 
+const isOperations = (hash) => /^#\/operasional(?:[/?]|$)/.test(hash);
+
+// Mode demo: pilih role lebih dulu, dan halaman tiap role tidak bercampur. Mengembalikan true bila halaman sudah ditangani.
+function renderDemoRole(operationsRoute) {
+  const tenantPage = tenantRoute.test(location.hash);
+  updateRoleHeader();
+  if (location.hash === '#/role' || (!demoRole && (!location.hash || operationsRoute || tenantPage))) {
+    renderRolePicker(app, chooseRole);
+    return true;
+  }
+  if (!demoRole) return false;
+  const staffRole = demoRole !== 'tenant';
+  if (staffRole && !location.hash) {
+    location.replace('#/operasional');
+    return true;
+  }
+  if (staffRole ? tenantPage : operationsRoute) {
+    renderWrongRole(app, demoRole, staffRole ? 'penyewa' : 'owner, pengelola, dan admin platform');
+    return true;
+  }
+  return false;
+}
+
 async function render() {
   if (booking.open) booking.close();
   routeRequest?.abort();
   resultsRequest?.abort();
   routeRequest = new AbortController();
   const { signal } = routeRequest;
-  const operationsRoute = location.hash === '#/operasional' || location.hash.startsWith('#/operasional/');
+  const operationsRoute = isOperations(location.hash);
   document.querySelector('#operations-link').setAttribute('aria-current', operationsRoute ? 'true' : 'false');
+  if (!api && renderDemoRole(operationsRoute)) return;
   if (operationsRoute) {
     renderOperations(app, location.hash, signal, api);
     return;

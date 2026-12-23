@@ -26,11 +26,11 @@ Untuk menguji booking, pakai akun dengan role `tenant` atau daftar akun baru dar
 - **Booking Saya** (`#/booking-saya`): filter status, detail booking beserta kontraknya, dan pembatalan selama booking masih menunggu atau disetujui.
 - **Keluhan** (`#/keluhan`): daftar, detail dengan riwayat penanganan, dan pembuatan keluhan. Backend hanya menerima keluhan untuk kamar dengan kontrak `active`. Karena belum ada endpoint daftar kontrak untuk penyewa, pilihan kamar dibaca dari detail setiap booking yang dikonfirmasi.
 
-Dalam mode demo, **Masuk** memakai akun contoh Nadia Putri. Datanya sama dengan panel operasional, jadi keluhan yang dibuat penyewa langsung terlihat di sana. Simulasi booking dari katalog tidak masuk ke Booking Saya.
+Dalam mode demo, role penyewa memakai akun contoh Nadia Putri. Datanya sama dengan panel operasional, jadi keluhan yang dibuat penyewa langsung terlihat di sana. Simulasi booking dari katalog tidak masuk ke Booking Saya.
 
 ## Panel operasional (owner dan pengelola)
 
-Buka **Operasional** di header (`#/operasional`). Panel ini untuk role `owner` dan `property_admin`. Akun `platform_admin` mendapat menu sendiri (lihat bawah), dan `tenant` ditolak. Isinya:
+Mode API: buka **Operasional** di header (`#/operasional`). Mode demo: pilih role (lihat Alur demo). Panel ini untuk role `owner` dan `property_admin`. Akun `platform_admin` mendapat menu sendiri (lihat bawah), dan `tenant` ditolak. Isinya:
 
 - **Ringkasan**: jumlah booking menunggu, booking disetujui tanpa kontrak, kontrak draf, keluhan baru/diproses, status kamar, dan barang rusak/hilang.
 - **Booking**: setujui atau tolak (alasan opsional), lalu buat kontrak draf dari booking yang disetujui (uang jaminan diisi di form).
@@ -51,11 +51,13 @@ Wilayah properti hanya bisa dipilih dari `GET /reference/regions`. Daftar di bac
 
 Owner melihat propertinya dari `GET /owner/properties`. **Backend belum punya endpoint daftar properti untuk `property_admin`**, jadi pengelola memasukkan ID properti sekali, lalu panel memeriksanya ke API (403 berarti bukan properti yang dikelolanya). Bila tim backend menambahkan endpoint seperti `GET /me/managed-properties`, form ini bisa diganti.
 
-Token panel terpisah dari login penyewa dan hanya ada di memori halaman. Tanpa `KOSMATE_API_BASE_URL`, panel memakai API tiruan di `ops-demo.js` (ID properti demo untuk pengelola: 101). Alur status dan pesan error-nya meniru backend. Perubahan hilang saat halaman dimuat ulang.
+Token panel terpisah dari login penyewa dan hanya ada di memori halaman. Tanpa `KOSMATE_API_BASE_URL`, panel memakai API tiruan di `ops-demo.js`. Alur status dan pesan error-nya meniru backend. Perubahan hilang saat halaman dimuat ulang.
 
 Akun uji dari seed backend (kata sandi `KosMate#Demo2026`): `budi.owner@example.com` (owner) dan `rina.pengelola@example.com` (property_admin, properti ID 2).
 
 ## Alur demo
+
+Tanpa `KOSMATE_API_BASE_URL`, situs dibuka dengan halaman **Pilih role** (`#/role`): penyewa, owner, pengelola properti, atau admin platform. Hanya satu role aktif pada satu waktu. Nama dan warna role tampil di header, menu mengikuti role, dan halaman milik role lain ditolak dengan penjelasan. **Ganti role** ada di header. Perubahan data terbawa saat berganti role, dan hilang saat halaman dimuat ulang. Di mode API halaman ini tidak ada, karena role mengikuti akun.
 
 Cari lokasi atau nama kos, gabungkan filter harga dan fasilitas, buka detail, lalu pilih kamar yang tersedia. Tentukan tanggal masuk dan lama sewa untuk melihat ringkasan simulasi. Coba juga filter tanpa hasil dan kamar berstatus penuh.
 
@@ -65,6 +67,7 @@ Cari lokasi atau nama kos, gabungkan filter harga dan fasilitas, buka detail, la
 - `app.js` menangani tampilan, navigasi berbasis hash, filter, dan dialog booking.
 - `tenant.js` berisi halaman penyewa. `operations.js` berisi panel operasional. `operations.css` dipakai keduanya.
 - `ui.js` berisi label status, format, dan form yang dipakai bersama. `ops-demo.js` adalah API tiruan untuk mode demo.
+- `roles.js` berisi pilihan role untuk mode demo.
 - `admin.js` berisi halaman `platform_admin`.
 - `api.js` berisi klien API berdasarkan `docs/API_REFERENCE.md` dari paket backend terbaru. Referensi domain adalah `../database_kosmate/database/migrations/0014_revisi_penyederhanaan.sql`.
 - Untuk publish statis, jalankan `npm run build` lalu gunakan folder `dist` sebagai output. Rute detail berbasis hash dan tidak memerlukan aturan rewrite di hosting. Bagikan URL hasil deploy setelah alur pencarian dan booking diuji lewat URL tersebut.

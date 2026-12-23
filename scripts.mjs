@@ -7,6 +7,7 @@ const files = {
   'style.css': 'text/css; charset=utf-8',
   'app.js': 'text/javascript; charset=utf-8',
   'operations.js': 'text/javascript; charset=utf-8',
+  'roles.js': 'text/javascript; charset=utf-8',
   'admin.js': 'text/javascript; charset=utf-8',
   'tenant.js': 'text/javascript; charset=utf-8',
   'ui.js': 'text/javascript; charset=utf-8',
