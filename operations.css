@@ -4,7 +4,10 @@
 .ops-login { padding-block: clamp(30px, 6vw, 72px); max-width: 760px; }
 .ops-login h1 { font-size: clamp(2.4rem, 5vw, 4rem); }
 .ops-lead { color: var(--muted); max-width: 56ch; font-size: 1.05rem; }
-.ops-login .ops-card, .ops-login .ops-card { padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.ops-login .ops-card { margin-block: 22px 14px; }
+.ops-login .back { margin-top: 18px; }
+
+.ops-card { padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .ops-card h2 { font-size: 1.35rem; margin-bottom: 8px; }
 .ops-card > p { color: var(--muted); }
 .ops-form { display: grid; gap: 13px; }
