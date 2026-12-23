@@ -162,7 +162,8 @@ body[data-role-theme] .ops-sidebar nav a[aria-current="page"], body[data-role-th
 .role-points > span { padding-left: 14px; position: relative; }
 .role-points > span::before { content: ""; position: absolute; left: 0; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: var(--role); }
 .role-enter { margin-top: auto; padding: 10px 12px; border-radius: 10px; background: var(--role); color: #fff; font-weight: 700; text-align: center; }
-.role-picker .back { margin-top: 14px; }
+.role-picker .ops-actions { justify-content: space-between; margin-top: 14px; }
+.role-picker .ops-actions .back { margin: 0; }
 .role-link { display: inline-flex; align-items: center; text-decoration: none; }
 @media (max-width: 1000px) { .role-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .role-grid { grid-template-columns: 1fr; } }

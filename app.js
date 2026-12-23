@@ -54,11 +54,42 @@ function updateRoleHeader() {
     (location.hash === '#/role' || (!demoRole && !location.hash) ? '' : `<a class="secondary role-switch" href="#/role">${demoRole ? 'Ganti role' : 'Pilih role'}</a>`);
 }
 
+// Role diingat per tab, jadi dua tab bisa memakai role yang berbeda.
+const roleKey = 'kosmate-demo-role';
+function rememberRole(role) {
+  try {
+    if (role) sessionStorage.setItem(roleKey, role);
+    else sessionStorage.removeItem(roleKey);
+  } catch { /* Tanpa penyimpanan, role dipilih lagi setelah halaman dimuat ulang. */ }
+}
+
+async function restoreRole() {
+  try {
+    const role = sessionStorage.getItem(roleKey);
+    if (!role) return;
+    const result = await demoApi.demoLogin(role);
+    if (role !== 'tenant') await enterStaff(demoApi, result, undefined, false);
+    demoRole = role;
+    if (role === 'tenant') startSession(result);
+  } catch {
+    rememberRole(null);
+  }
+}
+
+async function resetDemo() {
+  await demoApi.reset();
+  session = null;
+  demoRole = null;
+  leaveStaff();
+  rememberRole(null);
+}
+
 async function chooseRole(role, hash = '#/') {
   const result = await demoApi.demoLogin(role);
   session = null;
   leaveStaff();
   demoRole = role;
+  rememberRole(role);
   if (role === 'tenant') {
     startSession(result);
     go(hash);
@@ -504,7 +535,7 @@ function renderDemoRole(operationsRoute) {
   const tenantPage = tenantRoute.test(location.hash);
   updateRoleHeader();
   if (location.hash === '#/role' || (!demoRole && (!location.hash || operationsRoute || tenantPage))) {
-    renderRolePicker(app, chooseRole);
+    renderRolePicker(app, chooseRole, resetDemo);
     return true;
   }
   if (!demoRole) return false;
@@ -568,5 +599,6 @@ async function render() {
   detail(property);
 }
 
+if (!api) await restoreRole();
 window.addEventListener('hashchange', render);
 render();

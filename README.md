@@ -51,13 +51,13 @@ Wilayah properti hanya bisa dipilih dari `GET /reference/regions`. Daftar di bac
 
 Owner melihat propertinya dari `GET /owner/properties`. **Backend belum punya endpoint daftar properti untuk `property_admin`**, jadi pengelola memasukkan ID properti sekali, lalu panel memeriksanya ke API (403 berarti bukan properti yang dikelolanya). Bila tim backend menambahkan endpoint seperti `GET /me/managed-properties`, form ini bisa diganti.
 
-Token panel terpisah dari login penyewa dan hanya ada di memori halaman. Tanpa `KOSMATE_API_BASE_URL`, panel memakai API tiruan di `ops-demo.js`. Alur status dan pesan error-nya meniru backend. Perubahan hilang saat halaman dimuat ulang.
+Token panel terpisah dari login penyewa dan hanya ada di memori halaman. Tanpa `KOSMATE_API_BASE_URL`, panel memakai API tiruan di `ops-demo.js`. Alur status dan pesan error-nya meniru backend.
 
 Akun uji dari seed backend (kata sandi `KosMate#Demo2026`): `budi.owner@example.com` (owner) dan `rina.pengelola@example.com` (property_admin, properti ID 2).
 
 ## Alur demo
 
-Tanpa `KOSMATE_API_BASE_URL`, situs dibuka dengan halaman **Pilih role** (`#/role`): penyewa, owner, pengelola properti, atau admin platform. Hanya satu role aktif pada satu waktu. Nama dan warna role tampil di header, menu mengikuti role, dan halaman milik role lain ditolak dengan penjelasan. **Ganti role** ada di header. Perubahan data terbawa saat berganti role, dan hilang saat halaman dimuat ulang. Di mode API halaman ini tidak ada, karena role mengikuti akun.
+Tanpa `KOSMATE_API_BASE_URL`, situs dibuka dengan halaman **Pilih role** (`#/role`): penyewa, owner, pengelola properti, atau admin platform. Hanya satu role aktif pada satu waktu. Nama dan warna role tampil di header, menu mengikuti role, dan halaman milik role lain ditolak dengan penjelasan. **Ganti role** ada di header. Perubahan data terbawa saat berganti role dan tersimpan di `localStorage` browser (kunci `kosmate-demo-v1`), jadi tetap ada setelah dimuat ulang dan terlihat di tab lain, tetapi tidak di browser atau perangkat lain. Role diingat per tab. **Reset data contoh** ada di halaman Pilih role. Naikkan versi kunci di `ops-demo.js` bila bentuk data contoh berubah. Di mode API halaman ini tidak ada, karena role mengikuti akun.
 
 Cari lokasi atau nama kos, gabungkan filter harga dan fasilitas, buka detail, lalu pilih kamar yang tersedia. Isi tanggal masuk dan lama sewa, tekan **Cek ketersediaan**, lalu **Ajukan booking**. Ganti role ke owner untuk menyetujui booking dan membuat kontrak, lalu kembali ke penyewa untuk melihat hasilnya. Kontrak hanya bisa diaktifkan bila tanggal masuk sudah tiba, jadi pakai tanggal hari ini untuk mencoba alur sampai keluhan. Properti yang diterbitkan owner juga muncul di katalog bila punya kamar tersedia.
 

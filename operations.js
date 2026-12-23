@@ -46,7 +46,7 @@ function logout() {
 
 // ---------- Login ----------
 
-export async function enterStaff(source, result, signal) {
+export async function enterStaff(source, result, signal, navigate = true) {
   if (!staffRoles.includes(result.user.role)) throw Object.assign(new Error('role'), { roleRejected: true });
   // managedProperties hanya dikirim API demo. Backend belum punya daftar properti untuk pengelola.
   const next = { token: result.accessToken, user: result.user, properties: result.managedProperties ?? [] };
@@ -55,7 +55,7 @@ export async function enterStaff(source, result, signal) {
     next.properties = data.map(({ id, name, listingStatus }) => ({ id: String(id), name, listingStatus }));
   }
   staff = next;
-  go(staff.properties.length ? route(staff.properties[0].id) : base);
+  if (navigate) go(staff.properties.length ? route(staff.properties[0].id) : base);
 }
 
 export function leaveStaff() {

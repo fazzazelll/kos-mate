@@ -1,6 +1,7 @@
 // API tiruan untuk halaman penyewa dan panel operasional saat frontend berjalan tanpa backend (mode demo).
 // Bentuk data, alur status, dan kode error meniru docs/API_REFERENCE.md backend revisi 0014.
-// Semua perubahan hanya tersimpan di memori halaman dan hilang saat dimuat ulang.
+// Perubahan disimpan di localStorage browser ini, jadi tetap ada setelah dimuat ulang dan terlihat di tab lain.
+// Tidak ada yang dikirim ke server. reset() mengembalikan data contoh.
 import { ApiError } from './api.js';
 
 const DAY = 86400000;
@@ -113,11 +114,35 @@ function seed() {
   return { users, properties, rooms, inventory, bookings, contracts, complaints, nextId: 700 };
 }
 
+// Naikkan versi bila bentuk data di seed() berubah, supaya simpanan lama tidak dipakai.
+const STORAGE_KEY = 'kosmate-demo-v1';
+
 const CONTRACT_TRANSITIONS = { draft: ['scheduled', 'terminated'], scheduled: ['active', 'terminated'], active: ['completed', 'terminated'] };
 const COMPLAINT_TRANSITIONS = { open: ['in_progress', 'resolved', 'rejected'], in_progress: ['resolved', 'rejected'], resolved: ['closed', 'in_progress'] };
 
 function createDemoApi() {
   let db = seed();
+  let stored = null;
+
+  // Dibaca ulang sebelum setiap operasi, karena tab lain bisa sudah mengubahnya.
+  function load() {
+    try {
+      const text = localStorage.getItem(STORAGE_KEY);
+      if (!text || text === stored) return;
+      const saved = JSON.parse(text);
+      if (Object.entries(seed()).some(([name, value]) => Array.isArray(value) !== Array.isArray(saved[name]))) return;
+      db = saved;
+      stored = text;
+    } catch { /* Penyimpanan diblokir atau isinya rusak: pakai data di memori. */ }
+  }
+  function save() {
+    const text = JSON.stringify(db);
+    if (text === stored) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, text);
+      stored = text;
+    } catch { /* Perubahan tetap ada sampai halaman dimuat ulang. */ }
+  }
   const today = () => dateOnly(0);
   const nextId = () => String(db.nextId++);
   const user = (token) => Object.values(demoAccounts).find((account) => 'demo:' + account.role === token) ?? fail(401, 'UNAUTHENTICATED', 'Sesi demo berakhir.');
@@ -198,15 +223,14 @@ function createDemoApi() {
   };
   const inPropertyRooms = (propertyId) => new Set(db.rooms.filter((room) => room.propertyId === String(propertyId)).map(({ id }) => id));
   const byNewest = (field) => (a, b) => b[field].localeCompare(a[field]);
-  const delay = () => new Promise((resolve) => setTimeout(resolve, 120));
+  const delay = () => new Promise((resolve) => setTimeout(resolve, 120)).then(load);
 
-  return {
-    demo: true,
-    reset() { db = seed(); },
+  const methods = {
+    async reset() { db = seed(); },
     async demoLogin(role) {
       const account = db.users.find(({ id }) => id === demoAccounts[role].id);
-      if (account.accountStatus !== 'active') fail(403, 'ACCOUNT_NOT_ACTIVE', 'Akun demo ini sedang tidak aktif. Muat ulang halaman untuk mengembalikan data contoh.');
-      if (account.role !== role) fail(403, 'FORBIDDEN', 'Role akun demo ini sudah diubah. Muat ulang halaman untuk mengembalikan data contoh.');
+      if (account.accountStatus !== 'active') fail(403, 'ACCOUNT_NOT_ACTIVE', 'Akun demo ini sedang tidak aktif. Aktifkan lagi lewat admin platform atau tekan Reset data contoh.');
+      if (account.role !== role) fail(403, 'FORBIDDEN', 'Role akun demo ini sudah diubah. Kembalikan lewat admin platform atau tekan Reset data contoh.');
       return {
         accessToken: 'demo:' + role, user: clone(demoAccounts[role]),
         ...(role === 'property_admin' && { managedProperties: userView(account).managedProperties })
@@ -488,6 +512,12 @@ function createDemoApi() {
       return complaintView(complaint, true);
     }
   };
+  return Object.fromEntries(Object.entries(methods).map(([name, method]) => [name, async (...args) => {
+    load();
+    const result = await method(...args);
+    save();
+    return result;
+  }]));
 }
 
 // Satu salinan data untuk semua halaman, supaya booking dan keluhan penyewa terlihat di panel operasional dan sebaliknya.
