@@ -13,7 +13,6 @@ const files = {
   'ui.js': 'text/javascript; charset=utf-8',
   'ops-demo.js': 'text/javascript; charset=utf-8',
   'operations.css': 'text/css; charset=utf-8',
-  'data.js': 'text/javascript; charset=utf-8',
   'api.js': 'text/javascript; charset=utf-8',
   'config.js': 'text/javascript; charset=utf-8',
   'assets/kamar-kos.png': 'image/png'

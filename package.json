@@ -5,6 +5,6 @@
   "scripts": {
     "start": "node scripts.mjs serve",
     "build": "node scripts.mjs build",
-    "check": "node --check app.js && node --check operations.js && node --check ops-demo.js && node --check admin.js && node --check roles.js && node --check tenant.js && node --check ui.js && node --check data.js && node --check api.js && node --check config.js && node --check scripts.mjs"
+    "check": "node --check app.js && node --check operations.js && node --check ops-demo.js && node --check admin.js && node --check roles.js && node --check tenant.js && node --check ui.js && node --check api.js && node --check config.js && node --check scripts.mjs"
   }
 }

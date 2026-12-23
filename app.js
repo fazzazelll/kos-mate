@@ -1,4 +1,3 @@
-import { facilities, findProperties, availableRooms, getProperty, simulateBooking } from './data.js';
 import { addRentalMonths, createApi } from './api.js';
 import { apiBaseUrl } from './config.js';
 import { enterStaff, leaveStaff, renderOperations } from './operations.js';
@@ -11,6 +10,7 @@ const app = document.querySelector('#app');
 const booking = document.querySelector('#booking');
 const accountNav = document.querySelector('#account-nav');
 const api = apiBaseUrl ? createApi(apiBaseUrl) : null;
+const client = api ?? demoApi; // Katalog dan booking memakai bentuk data yang sama di kedua mode.
 let session = null;
 let demoRole = null; // Hanya mode demo: satu role aktif pada satu waktu.
 const attempts = new Map();
@@ -164,16 +164,16 @@ function openLogin() {
   booking.showModal();
 }
 
+// Hanya properti contoh yang punya ilustrasi. API belum mengirim foto.
+const photoClass = (property) => property.image ? 'photo ' + property.image : 'api-photo';
+
 function card(property) {
-  const rooms = api ? null : availableRooms(property, filters.maxPrice);
-  const price = api ? property.minPrice : Math.min(...rooms.map((room) => room.price));
-  const count = api ? property.matchingRoomCount : rooms.length;
   return `<a class="card" href="#/kos/${encodeURIComponent(property.id)}">
-    <div class="card-photo ${api ? 'api-photo' : 'photo ' + property.image}">
-    <span class="availability">${Number(count)} kamar ${api ? 'cocok' : 'tersedia'}</span></div>
+    <div class="card-photo ${photoClass(property)}">
+    <span class="availability">${Number(property.matchingRoomCount)} kamar cocok</span></div>
     <div class="card-body"><h3>${escapeHtml(property.name)}</h3><p class="location">${escapeHtml(property.district)}, ${escapeHtml(property.city)}</p>
     <div class="tags">${tags(property.facilities)}</div>
-    <div class="card-bottom"><div class="card-price"><span>Mulai dari</span><strong>${rupiah.format(price)}</strong><span> / bulan</span></div>
+    <div class="card-bottom"><div class="card-price"><span>Mulai dari</span><strong>${rupiah.format(property.minPrice)}</strong><span> / bulan</span></div>
     <span class="card-action">Lihat kamar</span></div></div>
   </a>`;
 }
@@ -187,13 +187,9 @@ async function updateResults() {
   document.querySelector('#reset').hidden = !filters.location && !filters.facility && filters.maxPrice === Infinity;
   let list;
   try {
-    if (api) {
-      count.textContent = 'Memuat hasil pencarian…';
-      results.replaceChildren();
-      list = await api.findProperties(filters, request.signal);
-    } else {
-      list = findProperties(filters);
-    }
+    count.textContent = 'Memuat hasil pencarian…';
+    results.replaceChildren();
+    list = await client.findProperties(filters, request.signal);
   } catch {
     if (request.signal.aborted) return;
     count.textContent = 'Pencarian gagal dimuat';
@@ -237,37 +233,31 @@ function home(signal) {
           <option value="">Semua harga</option><option value="1000000">Maks. Rp1.000.000</option>
           <option value="1500000">Maks. Rp1.500.000</option><option value="2000000">Maks. Rp2.000.000</option>
         </select></label>
-        <label>Fasilitas<select id="facility" name="facility"><option value="">Semua fasilitas</option>
-          ${api ? '' : facilities.map((name) => '<option>' + escapeHtml(name) + '</option>').join('')}
-        </select></label>
+        <label>Fasilitas<select id="facility" name="facility"><option value="">Semua fasilitas</option></select></label>
         <button class="primary search-button" type="submit"><span class="search-icon" aria-hidden="true"></span>Cari kos</button>
       </form>
     </section>
     <section class="wrap listings" aria-labelledby="results-title">
       <div class="results-heading"><h2 id="results-title" tabindex="-1">Pilihan kos</h2>
       <div class="results-meta"><p id="result-count" role="status"></p>
-      <label class="sort">Urutkan<select id="sort"><option value="newest">${api ? 'Terbaru' : 'Bawaan'}</option><option value="price_asc">Harga terendah</option><option value="price_desc">Harga tertinggi</option></select></label><button id="reset" hidden class="text-button" type="button">Reset filter</button></div></div>
+      <label class="sort">Urutkan<select id="sort"><option value="newest">Terbaru</option><option value="price_asc">Harga terendah</option><option value="price_desc">Harga tertinggi</option></select></label><button id="reset" hidden class="text-button" type="button">Reset filter</button></div></div>
       <div id="results" class="grid"></div>
     </section>`;
   const form = document.querySelector('#search');
   form.elements.location.value = filters.location;
   form.elements.maxPrice.value = filters.maxPrice === Infinity ? '' : filters.maxPrice;
   const facility = form.elements.facility;
-  if (api) {
-    facility.disabled = true;
-    facility.options[0].textContent = 'Memuat fasilitas…';
-    api.getFacilities(signal).then((list) => {
-      if (signal.aborted) return;
-      facility.options[0].textContent = 'Semua fasilitas';
-      facility.append(...list.map((item) => new Option(item.name, String(item.id))));
-      facility.value = filters.facility;
-      facility.disabled = false;
-    }).catch(() => {
-      if (!signal.aborted) facility.options[0].textContent = 'Fasilitas gagal dimuat';
-    });
-  } else {
+  facility.disabled = true;
+  facility.options[0].textContent = 'Memuat fasilitas…';
+  client.getFacilities(signal).then((list) => {
+    if (signal.aborted) return;
+    facility.options[0].textContent = 'Semua fasilitas';
+    facility.append(...list.map((item) => new Option(item.name, String(item.id))));
     facility.value = filters.facility;
-  }
+    facility.disabled = false;
+  }).catch(() => {
+    if (!signal.aborted) facility.options[0].textContent = 'Fasilitas gagal dimuat';
+  });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const query = new FormData(form);
@@ -292,27 +282,27 @@ function home(signal) {
 
 function detail(property) {
   document.title = property.name + ' — Kos Mate';
-  const minimum = Math.min(...availableRooms(property).map((room) => room.price));
+  const minimum = Math.min(...property.rooms.map((room) => room.price));
   app.innerHTML = `<section class="wrap detail">
     <a class="back" href="#/">Kembali ke hasil kos</a>
     <div class="detail-head"><div><p class="eyebrow">${escapeHtml(property.district)}, ${escapeHtml(property.city)}</p>
       <h1 tabindex="-1">${escapeHtml(property.name)}</h1></div>
       ${Number.isFinite(minimum) ? `<div class="detail-price"><span>Mulai dari</span><strong>${rupiah.format(minimum)}</strong><span> / bulan</span></div>` : ''}
     </div>
-    ${api ? '' : `<div class="detail-photo photo ${property.image}" role="img" aria-label="Ilustrasi kamar ${escapeHtml(property.name)}"></div>`}
+    ${!property.image ? '' : `<div class="detail-photo photo ${property.image}" role="img" aria-label="Ilustrasi kamar ${escapeHtml(property.name)}"></div>`}
     <div class="detail-grid"><div class="detail-about"><h2>Tentang kos</h2>
       ${property.fullAddress ? `<p>${escapeHtml(property.fullAddress)}</p>` : ''}
       ${property.description ? `<p>${escapeHtml(property.description)}</p>` : ''}
       <h3>Fasilitas</h3>${property.facilities.length ? `<div class="tags">${tags(property.facilities)}</div>` : '<p>Belum ada fasilitas properti yang dicantumkan.</p>'}</div>
       <div><h2>Pilih kamar</h2>${property.rooms.length ? property.rooms.map((room) => `<article class="room">
-        <div><h3>${escapeHtml(room.name)}</h3><p>${api ? `${escapeHtml(room.type)} · ${Number(room.capacity)} orang` : `${room.area} m² · ${room.available ? 'Tersedia' : 'Penuh'}`}</p>
+        <div><h3>${escapeHtml(room.name)}</h3><p>${escapeHtml(room.type)} · ${Number(room.capacity)} orang</p>
         ${room.facilities?.length ? `<div class="tags">${tags(room.facilities)}</div>` : ''}
         <strong>${rupiah.format(room.price)} / bulan</strong></div>
-        <button type="button" class="primary" data-room="${escapeHtml(room.id)}" ${room.available ? '' : 'disabled'}>${room.available ? 'Pilih kamar' : 'Penuh'}</button>
+        <button type="button" class="primary" data-room="${escapeHtml(room.id)}">Pilih kamar</button>
       </article>`).join('') : '<p>Belum ada kamar yang tersedia.</p>'}</div></div>
   </section>`;
   app.querySelector('.back').addEventListener('click', () => { resultFocus = true; });
-  app.querySelectorAll('[data-room]:enabled').forEach((button) => {
+  app.querySelectorAll('[data-room]').forEach((button) => {
     button.addEventListener('click', () => openBooking(property, property.rooms.find((room) => room.id === button.dataset.room)));
   });
   app.querySelector('h1').focus();
@@ -333,42 +323,25 @@ function openBooking(property, room) {
     booking.showModal();
     return;
   }
-  booking.innerHTML = `<div class="dialog-heading"><h2 id="booking-title">${api ? 'Booking kamar' : 'Simulasi booking'}</h2>
+  booking.innerHTML = `<div class="dialog-heading"><h2 id="booking-title">Booking kamar</h2>
     <form method="dialog"><button class="close" type="submit" aria-label="Tutup">×</button></form></div>
     <p>${escapeHtml(property.name)} · ${escapeHtml(room.name)}</p>
     <form id="book-form">
       <label>Tanggal masuk<input type="date" name="start" required min="${localDate()}"></label>
       <label>Durasi sewa (bulan)<input type="number" name="months" min="1" max="12" step="1" value="1" required></label>
       <p class="total">Estimasi sewa <strong id="estimate">${rupiah.format(room.price)}</strong></p>
-      ${api ? '' : '<p class="fine">Pemesanan ini memakai data simulasi.</p><p role="alert" id="booking-error" hidden>Periksa tanggal masuk dan durasi sewamu.</p>'}
-      ${api ? '<p class="fine" role="status" id="availability-status" hidden></p>' : ''}
-      <button class="primary" type="submit">${api ? 'Cek ketersediaan' : 'Konfirmasi simulasi'}</button>
+      <p class="fine" role="status" id="availability-status" hidden></p>
+      <button class="primary" type="submit">Cek ketersediaan</button>
     </form>
-    ${api ? `<div id="booking-login" hidden>${accountForms}</div>
+    <div id="booking-login" hidden>${accountForms}</div>
       <div id="booking-confirm" hidden><p id="booking-period"></p>
-      <p class="form-error" role="alert" hidden></p><button class="primary" type="button">Ajukan booking</button></div>` : ''}`;
+      <p class="form-error" role="alert" hidden></p><button class="primary" type="button">Ajukan booking</button></div>`;
   const form = booking.querySelector('#book-form');
   form.elements.months.addEventListener('input', () => {
     const months = form.elements.months.valueAsNumber;
     booking.querySelector('#estimate').textContent = form.elements.months.validity.valid ? rupiah.format(room.price * months) : '—';
   });
-  if (api) bindApiBooking(form, property, room, routeRequest.signal);
-  else form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const result = simulateBooking(property.id, room.id, form.elements.start.value, form.elements.months.valueAsNumber);
-    if (!result) {
-      booking.querySelector('#booking-error').hidden = false;
-      return;
-    }
-    booking.innerHTML = `<h2 id="booking-title" tabindex="-1">Simulasi selesai</h2>
-      <p>${escapeHtml(result.property.name)} · ${escapeHtml(result.room.name)}</p>
-      <dl class="summary"><div><dt>Tanggal masuk</dt><dd>${dateFormat.format(result.start)}</dd></div>
-      <div><dt>Durasi sewa</dt><dd>${result.months} bulan</dd></div>
-      <div><dt>Estimasi sewa</dt><dd>${rupiah.format(result.total)}</dd></div></dl>
-      <p class="fine">Status ketersediaan kamar tetap mengikuti data demo.</p>
-      <form method="dialog"><button class="primary" type="submit">Selesai</button></form>`;
-    booking.querySelector('h2').focus();
-  });
+  bindBooking(form, property, room, routeRequest.signal);
   booking.showModal();
 }
 
@@ -398,7 +371,7 @@ function formatBookingDate(value) {
   return dateFormat.format(new Date(value.slice(0, 10) + 'T12:00:00'));
 }
 
-function bindApiBooking(form, property, room, signal) {
+function bindBooking(form, property, room, signal) {
   const status = form.querySelector('#availability-status');
   const submit = form.querySelector('button[type=submit]');
   const start = form.elements.start;
@@ -450,7 +423,7 @@ function bindApiBooking(form, property, room, signal) {
     status.textContent = 'Mengecek ketersediaan…';
     setDateControls(true);
     try {
-      const result = await api.checkAvailability(room.id, from, to, AbortSignal.any([signal, AbortSignal.timeout(12000)]));
+      const result = await client.checkAvailability(room.id, from, to, AbortSignal.any([signal, AbortSignal.timeout(12000)]));
       if (!stillOpen()) return;
       status.textContent = result.isAvailable ? 'Kamar tersedia pada periode ini.' : 'Kamar tidak tersedia pada periode ini. Coba tanggal lain.';
       if (result.isAvailable) {
@@ -476,12 +449,13 @@ function bindApiBooking(form, property, room, signal) {
     setDateControls(true);
     send.textContent = 'Mengirim…';
     try {
-      const result = await api.createBooking(session.token, input, key);
+      const result = await client.createBooking(session.token, input, key);
       forgetAttempt(storageKey);
       if (!stillOpen()) return;
       booking.innerHTML = `<h2 id="booking-title" tabindex="-1">Booking diajukan</h2>
         <p>${escapeHtml(property.name)} · ${escapeHtml(room.name)}</p>
         <p>Booking #${escapeHtml(result.id)} · Menunggu persetujuan</p>
+        ${api ? '' : '<p>Untuk menyetujuinya, ganti role ke owner lalu buka tab Booking di kos ini.</p>'}
         <div class="booking-actions"><a class="primary" href="#/booking-saya">Lihat Booking Saya</a>
         <form method="dialog"><button class="secondary" type="submit">Tutup</button></form></div>`;
       booking.querySelector('h2').focus();
@@ -560,7 +534,7 @@ async function render() {
     return;
   }
   if (tenantRoute.test(location.hash)) {
-    await renderTenant(app, signal, { client: api ?? demoApi, session, openLogin, endSession });
+    await renderTenant(app, signal, { client, session, openLogin, endSession });
     return;
   }
   if (!location.hash.startsWith('#/kos/')) {
@@ -571,12 +545,10 @@ async function render() {
   const id = location.hash.slice('#/kos/'.length);
   let property;
   try {
-    if (api && /^[1-9][0-9]*$/.test(id)) {
+    if (/^[1-9][0-9]*$/.test(id)) {
       document.title = 'Memuat detail — Kos Mate';
       app.innerHTML = '<p class="wrap detail" role="status">Memuat detail kos…</p>';
-      property = await api.getProperty(id, signal);
-    } else if (!api && /^[a-z-]+$/.test(id)) {
-      property = getProperty(id);
+      property = await client.getProperty(id, signal);
     }
   } catch (error) {
     if (signal.aborted) return;

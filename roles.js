@@ -3,7 +3,7 @@ import { demoAccounts } from './ops-demo.js';
 import { esc, labels } from './ui.js';
 
 const roles = [
-  ['tenant', 'Mencari dan menyewa kamar.', ['Cari kos dan coba booking', 'Lihat status booking dan kontrak', 'Kirim keluhan kamar']],
+  ['tenant', 'Mencari dan menyewa kamar.', ['Cari kos dan ajukan booking', 'Lihat status booking dan kontrak', 'Kirim keluhan kamar']],
   ['owner', 'Pemilik kos.', ['Tambah properti dan atur status tayang', 'Setujui booking dan buat kontrak', 'Kelola kamar, inventaris, dan keluhan']],
   ['property_admin', 'Mengurus kos milik owner sehari-hari.', ['Hanya properti yang ditugaskan', 'Setujui booking dan tangani keluhan', 'Tidak bisa menambah atau menayangkan properti']],
   ['platform_admin', 'Mengatur akun di Kos Mate.', ['Ubah role dan status pengguna', 'Tetapkan pengelola untuk properti', 'Tidak mengurus booking atau kamar']]

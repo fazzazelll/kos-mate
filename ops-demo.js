@@ -5,7 +5,8 @@ import { ApiError } from './api.js';
 
 const DAY = 86400000;
 const iso = (offsetDays) => new Date(Date.now() + offsetDays * DAY).toISOString();
-const dateOnly = (offsetDays) => iso(offsetDays).slice(0, 10);
+// Tanggal kalender di zona waktu pengguna, sama dengan pilihan tanggal di form.
+const dateOnly = (offsetDays) => new Date(Date.now() + offsetDays * DAY - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const clone = (value) => structuredClone(value);
 const fail = (status, code, message) => { throw new ApiError(status, code, message); };
 
@@ -52,31 +53,34 @@ const complaintCategories = [
 function seed() {
   const properties = [
     { id: '101', name: 'Rumah Meranti', listingStatus: 'published', ownerUserId: 'd-owner', adminUserId: 'd-admin',
-      description: 'Kos di lingkungan permukiman Lowokwaru.', fullAddress: 'Alamat contoh, Lowokwaru', postalCode: null, latitude: null, longitude: null,
+      image: 'meranti', description: 'Kos di lingkungan permukiman Lowokwaru. Setiap kamar memiliki meja belajar dan akses ke dapur bersama.', fullAddress: 'Alamat contoh, Lowokwaru', postalCode: null, latitude: null, longitude: null,
       facilities: [facility(1), facility(4)], location: { district: 'Lowokwaru', city: 'Kota Malang', province: 'Jawa Timur' } },
     { id: '102', name: 'Nara House', listingStatus: 'published', ownerUserId: 'd-owner', adminUserId: null,
-      description: 'Kos di Sukun dengan parkir motor.', fullAddress: 'Alamat contoh, Sukun', postalCode: null, latitude: null, longitude: null,
-      facilities: [facility(1), facility(2)], location: { district: 'Sukun', city: 'Kota Malang', province: 'Jawa Timur' } }
+      image: 'nara', description: 'Kos di Sukun dengan parkir motor dan area jemur bersama.', fullAddress: 'Alamat contoh, Sukun', postalCode: null, latitude: null, longitude: null,
+      facilities: [facility(1), facility(2)], location: { district: 'Sukun', city: 'Kota Malang', province: 'Jawa Timur' } },
+    { id: '103', name: 'Ruang Teduh', listingStatus: 'published', ownerUserId: 'd-owner', adminUserId: null,
+      image: 'ruang-teduh', description: 'Pilihan kos di Dau dengan dapur bersama dan parkir motor.', fullAddress: 'Alamat contoh, Dau', postalCode: null, latitude: null, longitude: null,
+      facilities: [facility(1), facility(2), facility(4)], location: { district: 'Dau', city: 'Kabupaten Malang', province: 'Jawa Timur' } }
   ];
   const rooms = [
     ['201', '101', '101', 1, 1250000, '1', 'available'], ['202', '101', '102', 1, 1450000, '2', 'available'],
     ['203', '101', '103', 2, 1250000, '1', 'maintenance'], ['204', '102', '202', 2, 950000, '1', 'available'],
-    ['205', '102', '203', 2, 1100000, '1', 'available']
+    ['205', '102', '203', 2, 1100000, '1', 'available'], ['206', '103', '105', 1, 1600000, '2', 'available']
   ].map(([id, propertyId, roomNumber, floor, monthlyRent, typeId, operationalStatus]) => ({
     id, propertyId, roomNumber, floor, capacity: 1, monthlyRent, operationalStatus,
     roomType: { id: typeId, name: roomTypes.find((type) => type.id === typeId).name }
   }));
   const inventory = [];
   for (const room of rooms) {
-    for (const facilityId of [10, 11, 18, ...(room.roomType.id === '2' ? [20] : [])]) {
+    for (const facilityId of [10, 11, 18, ...(room.roomType.id === '2' ? [9, 20] : [])]) {
       inventory.push({ roomId: room.id, facilityId: String(facilityId), quantity: 1, conditionStatus: 'good', notes: null, lastCheckedAt: iso(-7) });
     }
   }
   Object.assign(inventory.find((item) => item.roomId === '201' && item.facilityId === '18'), { conditionStatus: 'damaged', notes: 'Lampu utama mati' });
   Object.assign(inventory.find((item) => item.roomId === '203' && item.facilityId === '11'), { conditionStatus: 'fair', notes: 'Engsel pintu longgar' });
   const bookings = [
-    { id: '301', roomId: '202', tenant: 't2', status: 'pending', start: 9, end: 100, requestedAt: -1, hold: 1 },
-    { id: '302', roomId: '204', tenant: 't3', status: 'pending', start: 14, end: 196, requestedAt: -0.2, hold: 1.8 },
+    { id: '301', roomId: '202', tenant: 't2', status: 'pending', start: 45, end: 136, requestedAt: -1, hold: 1 },
+    { id: '302', roomId: '204', tenant: 't3', status: 'pending', start: 45, end: 196, requestedAt: -0.2, hold: 1.8 },
     { id: '303', roomId: '205', tenant: 't4', status: 'approved', start: 20, end: 202, requestedAt: -2, hold: 1.5, decisionAt: -0.5 },
     { id: '305', roomId: '204', tenant: 't1', status: 'pending', start: 200, end: 290, requestedAt: -0.3, hold: 1.7 },
     { id: '304', roomId: '201', tenant: 't1', status: 'confirmed', start: -40, end: 142, requestedAt: -50, hold: -48, decisionAt: -49 }
@@ -114,7 +118,7 @@ const COMPLAINT_TRANSITIONS = { open: ['in_progress', 'resolved', 'rejected'], i
 
 function createDemoApi() {
   let db = seed();
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = () => dateOnly(0);
   const nextId = () => String(db.nextId++);
   const user = (token) => Object.values(demoAccounts).find((account) => 'demo:' + account.role === token) ?? fail(401, 'UNAUTHENTICATED', 'Sesi demo berakhir.');
 
@@ -151,6 +155,19 @@ function createDemoApi() {
     for (const booking of db.bookings) {
       if (['pending', 'approved'].includes(booking.status) && Date.parse(booking.holdExpiresAt) <= Date.now()) booking.status = 'expired';
     }
+  };
+  const openRooms = (propertyId) => db.rooms.filter((room) => room.propertyId === propertyId && room.operationalStatus === 'available');
+  const catalogView = (item) => ({ id: item.id, name: item.name, image: item.image, ...item.location, fullAddress: item.fullAddress,
+    facilities: item.facilities.map(({ name }) => name) });
+  const publicRoom = (roomId) => db.properties.filter(({ listingStatus }) => listingStatus === 'published')
+    .flatMap(({ id }) => openRooms(id)).find(({ id }) => id === String(roomId)) ?? fail(404, 'ROOM_NOT_FOUND', 'Kamar tidak ditemukan.');
+  // Sama dengan backend: tanggal akhir tidak ikut dihitung, hold yang masih berlaku dan kontrak berjalan memblokir kamar.
+  const isBlocked = (roomId, from, to) => {
+    expire();
+    return db.bookings.some((item) => item.roomId === String(roomId) && ['pending', 'approved'].includes(item.status) &&
+        item.requestedStartDate < to && item.requestedEndDate > from) ||
+      db.contracts.some((item) => item.roomId === String(roomId) && ['draft', 'scheduled', 'active'].includes(item.status) &&
+        item.startDate < to && item.endDate > from);
   };
   const bookingView = (booking) => {
     const room = db.rooms.find(({ id }) => id === booking.roomId);
@@ -240,8 +257,44 @@ function createDemoApi() {
       return roomView(room).facilities;
     },
 
-    async findProperties() {
-      return db.properties.filter((item) => item.listingStatus === 'published').map(({ id, name, location }) => ({ id, name, ...location }));
+    // Katalog publik: properti tayang yang punya kamar berstatus tersedia, dari data yang sama dengan panel.
+    async findProperties({ location = '', maxPrice = Infinity, facility: wanted = '', sort = 'newest' } = {}) {
+      const words = location.toLocaleLowerCase('id-ID').split(/\s+/).filter(Boolean);
+      const list = db.properties.filter((item) => item.listingStatus === 'published').flatMap((item) => {
+        const summary = catalogView(item);
+        const text = [item.name, summary.district, summary.city, summary.province].join(' ').toLocaleLowerCase('id-ID');
+        const has = (entries, key) => entries.some((entry) => entry[key] === wanted);
+        const rooms = openRooms(item.id).filter((room) => room.monthlyRent <= maxPrice &&
+          (!wanted || has(item.facilities, 'id') || has(db.inventory.filter(({ roomId }) => roomId === room.id), 'facilityId')));
+        if (!rooms.length || !words.every((word) => text.includes(word))) return [];
+        return [{ ...summary, minPrice: Math.min(...rooms.map((room) => room.monthlyRent)), matchingRoomCount: rooms.length }];
+      });
+      return sort === 'newest' ? list : list.sort((a, b) => (a.minPrice - b.minPrice) * (sort === 'price_desc' ? -1 : 1));
+    },
+    async getProperty(propertyId) {
+      const item = db.properties.find(({ id, listingStatus }) => id === String(propertyId) && listingStatus === 'published') ??
+        fail(404, 'PROPERTY_NOT_FOUND', 'Properti tidak ditemukan.');
+      return { ...catalogView(item), description: item.description, rooms: openRooms(item.id).map(roomView).map((room) => ({
+        id: room.id, name: 'Kamar ' + room.roomNumber, price: room.monthlyRent, type: room.roomType.name, capacity: room.capacity,
+        facilities: room.facilities.map(({ name }) => name), available: true
+      })).sort((a, b) => a.price - b.price) };
+    },
+    async checkAvailability(roomId, from, to) {
+      await delay();
+      publicRoom(roomId);
+      return { roomId: String(roomId), from, to, isAvailable: !isBlocked(roomId, from, to) };
+    },
+    async createBooking(token, { roomId, requestedStartDate, requestedEndDate }) {
+      await delay();
+      const account = user(token);
+      if (account.role !== 'tenant') fail(403, 'FORBIDDEN', 'Hanya penyewa yang bisa mengajukan booking.');
+      const room = publicRoom(roomId);
+      if (requestedStartDate < today() || requestedEndDate <= requestedStartDate) fail(400, 'VALIDATION_ERROR', 'Periode sewa tidak valid.');
+      if (isBlocked(room.id, requestedStartDate, requestedEndDate)) fail(409, 'BOOKING_DATE_CONFLICT', 'Kamar sudah dipesan pada tanggal tersebut.');
+      const booking = { id: nextId(), roomId: room.id, tenantId: account.id, status: 'pending', requestedStartDate, requestedEndDate,
+        requestedAt: iso(0), holdExpiresAt: iso(2), decisionAt: null, cancellationReason: null };
+      db.bookings.push(booking);
+      return clone(booking);
     },
     async getUsers(token, { q = '', role, accountStatus, page: number = 1, pageSize = 20 } = {}) {
       await delay();
@@ -437,5 +490,5 @@ function createDemoApi() {
   };
 }
 
-// Satu salinan data untuk semua halaman, supaya keluhan penyewa terlihat di panel operasional dan sebaliknya.
+// Satu salinan data untuk semua halaman, supaya booking dan keluhan penyewa terlihat di panel operasional dan sebaliknya.
 export const demoApi = createDemoApi();
