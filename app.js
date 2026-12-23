@@ -1,6 +1,10 @@
 import { facilities, findProperties, availableRooms, getProperty, simulateBooking } from './data.js';
 import { addRentalMonths, createApi } from './api.js';
 import { apiBaseUrl } from './config.js';
+import { renderOperations } from './operations.js';
+import { demoAccounts, demoApi } from './ops-demo.js';
+import { renderTenant, tenantRoute } from './tenant.js';
+import { bindForm, esc as escapeHtml, rupiah } from './ui.js';
 
 const app = document.querySelector('#app');
 const booking = document.querySelector('#booking');
@@ -8,87 +12,128 @@ const accountNav = document.querySelector('#account-nav');
 const api = apiBaseUrl ? createApi(apiBaseUrl) : null;
 let session = null;
 const attempts = new Map();
-const bookingsRoute = /^#\/booking-saya(?:\/([1-9][0-9]{0,5}))?$/;
 if (api) {
   document.querySelector('.demo').hidden = true;
   document.querySelector('#footer-caption').textContent = 'Pencarian dan booking kos';
-  accountNav.hidden = false;
-  updateAccountNav();
 }
-const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
+updateAccountNav();
 const dateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' });
-const initialFilters = { location: '', maxPrice: Infinity, facility: '' };
+const initialFilters = { location: '', maxPrice: Infinity, facility: '', sort: 'newest' };
 let filters = { ...initialFilters };
 let lastProperty = '';
 let resultFocus = false;
 let routeRequest;
 let resultsRequest;
-const htmlCharacters = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => htmlCharacters[character]);
 const tags = (list) => list.map((name) => '<span>' + escapeHtml(name) + '</span>').join('');
 
 function updateAccountNav() {
   accountNav.innerHTML = `<a class="account-link" href="#/booking-saya">Booking Saya</a>
     <button class="secondary" type="button">${session ? 'Keluar' : 'Masuk'}</button>`;
   accountNav.querySelector('button').addEventListener('click', () => {
-    if (session) {
-      session = null;
-      updateAccountNav();
-      if (bookingsRoute.test(location.hash)) render();
-    } else {
-      openLogin(() => {
-        booking.close();
-        if (bookingsRoute.test(location.hash)) render();
-      });
-    }
+    if (session) endSession();
+    else openLogin();
   });
 }
 
-const loginFields = `<form class="login-form">
-  <label>Email<input type="email" name="email" autocomplete="username" required></label>
-  <label>Kata sandi<input type="password" name="password" autocomplete="current-password" required></label>
-  <p class="form-error" role="alert" hidden></p>
-  <button class="primary" type="submit">Masuk sebagai penyewa</button>
-</form>`;
+function endSession() {
+  session = null;
+  updateAccountNav();
+  if (tenantRoute.test(location.hash)) render();
+}
 
-function bindLogin(form, onSuccess) {
-  const button = form.querySelector('button');
-  const error = form.querySelector('[role=alert]');
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (button.disabled) return;
-    error.hidden = true;
-    button.disabled = true;
-    button.textContent = 'Memproses…';
-    try {
-      const result = await api.login(form.elements.email.value.trim(), form.elements.password.value);
-      if (!form.isConnected || !booking.open) return;
-      if (result.user.role !== 'tenant') {
-        error.textContent = 'Gunakan akun penyewa untuk mengakses pemesanan kos.';
-        error.hidden = false;
-        return;
+function startSession(result) {
+  session = { token: result.accessToken, tenantId: String(result.user.id) };
+  updateAccountNav();
+}
+
+const accountForms = `<div class="account-forms">
+  <form class="login-form" data-form="login">
+    <label>Email<input type="email" name="email" autocomplete="username" required></label>
+    <label>Kata sandi<input type="password" name="password" autocomplete="current-password" required></label>
+    <p class="form-error" role="alert" hidden></p>
+    <button class="primary" type="submit">Masuk sebagai penyewa</button>
+    <p class="fine">Belum punya akun? <button class="text-button" type="button" data-show="register">Daftar</button></p>
+  </form>
+  <form class="login-form" data-form="register" hidden>
+    <label>Nama lengkap<input name="name" autocomplete="name" maxlength="150" required></label>
+    <label>Email<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
+    <label>Nomor telepon (opsional)<input type="tel" name="phone" autocomplete="tel"></label>
+    <label>Kata sandi (minimal 8 karakter)<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+    <p class="form-error" role="alert" hidden></p>
+    <button class="primary" type="submit">Daftar sebagai penyewa</button>
+    <p class="fine">Sudah punya akun? <button class="text-button" type="button" data-show="login">Masuk</button></p>
+  </form>
+</div>`;
+
+function bindAccountForms(container, onSuccess) {
+  const login = container.querySelector('[data-form=login]');
+  const register = container.querySelector('[data-form=register]');
+  for (const button of container.querySelectorAll('[data-show]')) {
+    button.addEventListener('click', () => {
+      const next = button.dataset.show === 'login' ? login : register;
+      login.hidden = next !== login;
+      register.hidden = next !== register;
+      next.elements.email.value ||= (next === login ? register : login).elements.email.value;
+      next.querySelector('input').focus();
+    });
+  }
+  const showError = (form, text) => {
+    const error = form.querySelector('[role=alert]');
+    error.textContent = text;
+    error.hidden = false;
+  };
+
+  function bind(form, authenticate, errors) {
+    bindForm(form, {
+      onSubmit: async (values) => {
+        try {
+          return await authenticate(values);
+        } finally {
+          form.elements.password.value = '';
+        }
+      },
+      onDone(result) {
+        if (!booking.open) return;
+        if (result.user.role !== 'tenant') {
+          showError(form, 'Akun ini bukan akun penyewa. Owner dan pengelola masuk lewat menu Operasional.');
+          return;
+        }
+        startSession(result);
+        onSuccess();
+      },
+      onFailure(failure) {
+        if (!errors[failure.code]) return false;
+        showError(form, errors[failure.code]);
+        return true;
       }
-      session = { token: result.accessToken, tenantId: String(result.user.id) };
-      updateAccountNav();
-      onSuccess();
-    } catch (failure) {
-      error.textContent = failure.code === 'INVALID_CREDENTIALS'
-        ? 'Email atau kata sandi salah.'
-        : failure.code === 'ACCOUNT_NOT_ACTIVE' ? 'Akun ini sedang tidak aktif.' : 'Login gagal. Coba lagi.';
-      error.hidden = false;
-    } finally {
-      form.elements.password.value = '';
-      button.disabled = false;
-      button.textContent = 'Masuk sebagai penyewa';
-    }
-  });
+    });
+  }
+
+  const signIn = (values) => api.login(values.get('email').trim(), values.get('password'));
+  bind(login, signIn, { INVALID_CREDENTIALS: 'Email atau kata sandi salah.', ACCOUNT_NOT_ACTIVE: 'Akun ini sedang tidak aktif.' });
+  bind(register, async (values) => {
+    await api.register({
+      name: values.get('name').trim(), email: values.get('email').trim(),
+      phone: values.get('phone').trim() || undefined, password: values.get('password')
+    });
+    return signIn(values);
+  }, { EMAIL_ALREADY_REGISTERED: 'Email ini sudah terdaftar. Masuk dengan akun tersebut.' });
 }
 
-function openLogin(onSuccess) {
+function openLogin() {
+  const finish = () => {
+    booking.close();
+    if (tenantRoute.test(location.hash)) render();
+  };
   booking.innerHTML = `<div class="dialog-heading"><h2 id="booking-title">Masuk ke Kos Mate</h2>
     <form method="dialog"><button class="close" type="submit" aria-label="Tutup">×</button></form></div>
-    ${loginFields}`;
-  bindLogin(booking.querySelector('.login-form'), onSuccess);
+    ${api ? accountForms : `<p>Mode demo memakai akun contoh. Perubahan hilang saat halaman dimuat ulang.</p>
+      <button class="primary" type="button" data-demo-login>Masuk sebagai ${escapeHtml(demoAccounts.tenant.name)}</button>`}`;
+  if (api) bindAccountForms(booking, finish);
+  else booking.querySelector('[data-demo-login]').addEventListener('click', async () => {
+    startSession(await demoApi.demoLogin('tenant'));
+    finish();
+  });
   booking.showModal();
 }
 
@@ -143,6 +188,7 @@ async function updateResults() {
 function resetFilters() {
   filters = { ...initialFilters };
   document.querySelector('#search').reset();
+  document.querySelector('#sort').value = filters.sort;
   updateResults();
   document.querySelector('#location').focus();
 }
@@ -172,7 +218,8 @@ function home(signal) {
     </section>
     <section class="wrap listings" aria-labelledby="results-title">
       <div class="results-heading"><h2 id="results-title" tabindex="-1">Pilihan kos</h2>
-      <div class="results-meta"><p id="result-count" role="status"></p><button id="reset" hidden class="text-button" type="button">Reset filter</button></div></div>
+      <div class="results-meta"><p id="result-count" role="status"></p>
+      <label class="sort">Urutkan<select id="sort"><option value="newest">${api ? 'Terbaru' : 'Bawaan'}</option><option value="price_asc">Harga terendah</option><option value="price_desc">Harga tertinggi</option></select></label><button id="reset" hidden class="text-button" type="button">Reset filter</button></div></div>
       <div id="results" class="grid"></div>
     </section>`;
   const form = document.querySelector('#search');
@@ -198,6 +245,7 @@ function home(signal) {
     event.preventDefault();
     const query = new FormData(form);
     filters = {
+      ...filters,
       location: query.get('location').trim(),
       maxPrice: query.get('maxPrice') ? Number(query.get('maxPrice')) : Infinity,
       facility: query.get('facility') ?? filters.facility
@@ -206,6 +254,12 @@ function home(signal) {
     document.querySelector('#results-title').focus();
   });
   document.querySelector('#reset').addEventListener('click', resetFilters);
+  const sort = document.querySelector('#sort');
+  sort.value = filters.sort;
+  sort.addEventListener('change', () => {
+    filters.sort = sort.value;
+    updateResults();
+  });
   updateResults();
 }
 
@@ -254,7 +308,7 @@ function openBooking(property, room) {
       ${api ? '<p class="fine" role="status" id="availability-status" hidden></p>' : ''}
       <button class="primary" type="submit">${api ? 'Cek ketersediaan' : 'Konfirmasi simulasi'}</button>
     </form>
-    ${api ? `<div id="booking-login" hidden>${loginFields}</div>
+    ${api ? `<div id="booking-login" hidden>${accountForms}</div>
       <div id="booking-confirm" hidden><p id="booking-period"></p>
       <p class="form-error" role="alert" hidden></p><button class="primary" type="button">Ajukan booking</button></div>` : ''}`;
   const form = booking.querySelector('#book-form');
@@ -333,7 +387,7 @@ function bindApiBooking(form, property, room, signal) {
     send.focus();
   }
 
-  bindLogin(login.querySelector('form'), () => {
+  bindAccountForms(login, () => {
     if (selection) showConfirmation();
   });
 
@@ -425,61 +479,6 @@ function bindApiBooking(form, property, room, signal) {
   });
 }
 
-const bookingStatusLabels = new Map([
-  ['pending', 'Menunggu persetujuan'],
-  ['approved', 'Disetujui'],
-  ['rejected', 'Ditolak'],
-  ['cancelled', 'Dibatalkan'],
-  ['expired', 'Kedaluwarsa'],
-  ['confirmed', 'Dikonfirmasi']
-]);
-
-async function showMyBookings(page, signal) {
-  document.title = 'Booking Saya — Kos Mate';
-  app.innerHTML = `<section class="wrap detail">
-    <a class="back" href="#/">Kembali ke katalog</a>
-    <h1 tabindex="-1">Booking Saya</h1>
-    <div id="booking-list"></div>
-  </section>`;
-  app.querySelector('h1').focus();
-  const list = app.querySelector('#booking-list');
-  if (!session) {
-    list.innerHTML = '<p>Masuk dengan akun penyewa untuk melihat pengajuanmu.</p><button class="primary" type="button">Masuk</button>';
-    list.querySelector('button').addEventListener('click', () => openLogin(() => {
-      booking.close();
-      render();
-    }));
-    return;
-  }
-  list.innerHTML = '<p role="status">Memuat booking…</p>';
-  try {
-    const { data, meta } = await api.getMyBookings(session.token, page, AbortSignal.any([signal, AbortSignal.timeout(12000)]));
-    if (signal.aborted) return;
-    list.innerHTML = data.length ? data.map((item) => `<article class="room booking-row">
-      <div><h2>${escapeHtml(item.property.name)}</h2>
-      <p>Kamar ${escapeHtml(item.room.roomNumber)} · Booking #${escapeHtml(item.id)}</p>
-      <p>${formatBookingDate(item.requestedStartDate)} – ${formatBookingDate(item.requestedEndDate)}</p></div>
-      <span class="booking-status">${bookingStatusLabels.get(item.status) ?? 'Status belum tersedia'}</span>
-    </article>`).join('') : '<p>Belum ada booking di halaman ini.</p>';
-    if (meta.totalPages > 1 || page > 1) {
-      list.insertAdjacentHTML('beforeend', `<nav class="booking-actions" aria-label="Halaman booking">
-        ${page > 1 ? `<a class="secondary" href="#/booking-saya/${page - 1}">Sebelumnya</a>` : ''}
-        ${page < meta.totalPages ? `<a class="secondary" href="#/booking-saya/${page + 1}">Berikutnya</a>` : ''}
-      </nav>`);
-    }
-  } catch (failure) {
-    if (signal.aborted) return;
-    if (failure.status === 401) {
-      session = null;
-      updateAccountNav();
-      render();
-      return;
-    }
-    list.innerHTML = '<p role="alert">Booking gagal dimuat. Coba lagi.</p><button class="secondary" type="button">Muat ulang</button>';
-    list.querySelector('button').addEventListener('click', render);
-  }
-}
-
 function showPropertyMessage(message, retry = false) {
   app.innerHTML = `<section class="wrap detail"><h1 tabindex="-1">${message}</h1>
     ${retry ? '<button class="secondary retry-detail" type="button">Coba lagi</button> ' : ''}
@@ -494,9 +493,14 @@ async function render() {
   resultsRequest?.abort();
   routeRequest = new AbortController();
   const { signal } = routeRequest;
-  const match = api && location.hash.match(bookingsRoute);
-  if (match) {
-    await showMyBookings(Number(match[1] ?? 1), signal);
+  const operationsRoute = location.hash === '#/operasional' || location.hash.startsWith('#/operasional/');
+  document.querySelector('#operations-link').setAttribute('aria-current', operationsRoute ? 'true' : 'false');
+  if (operationsRoute) {
+    renderOperations(app, location.hash, signal, api);
+    return;
+  }
+  if (tenantRoute.test(location.hash)) {
+    await renderTenant(app, signal, { client: api ?? demoApi, session, openLogin, endSession });
     return;
   }
   if (!location.hash.startsWith('#/kos/')) {

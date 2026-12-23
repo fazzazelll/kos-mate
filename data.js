@@ -35,14 +35,17 @@ export function availableRooms(property, maxPrice = Infinity) {
   return property.rooms.filter((room) => room.available && room.price <= maxPrice);
 }
 
-export function findProperties({ location, maxPrice, facility }) {
+export function findProperties({ location, maxPrice, facility, sort }) {
   const words = location.toLocaleLowerCase('id-ID').trim().split(/\s+/);
-  return properties.filter((property) => {
+  const list = properties.filter((property) => {
     const searchable = [property.name, property.district, property.city, property.province].join(' ').toLocaleLowerCase('id-ID');
     return words.every((word) => searchable.includes(word)) &&
       (!facility || property.facilities.includes(facility)) &&
       availableRooms(property, maxPrice).length > 0;
   });
+  if (sort === 'newest') return list;
+  const lowest = (property) => Math.min(...availableRooms(property, maxPrice).map((room) => room.price));
+  return list.sort((a, b) => (lowest(a) - lowest(b)) * (sort === 'price_desc' ? -1 : 1));
 }
 
 export function simulateBooking(propertyId, roomId, start, months) {

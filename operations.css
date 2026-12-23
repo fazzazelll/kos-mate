@@ -1,0 +1,148 @@
+/* Panel operasional owner / property_admin. Memakai variabel warna dari style.css. */
+#operations-link[aria-current="true"] { color: var(--ink); text-decoration-thickness: 2px; }
+
+.ops-login { padding-block: clamp(30px, 6vw, 72px); max-width: 760px; }
+.ops-login h1 { font-size: clamp(2.4rem, 5vw, 4rem); }
+.ops-lead { color: var(--muted); max-width: 56ch; font-size: 1.05rem; }
+.ops-login .ops-card, .ops-login .ops-role-grid { margin-block: 22px 14px; }
+.ops-login .back { margin-top: 18px; }
+.ops-role-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.ops-role-grid button {
+  display: grid; gap: 6px; text-align: left; padding: 20px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink);
+}
+.ops-role-grid button:hover { border-color: var(--blue); }
+.ops-role-grid strong { font: 700 1.25rem/1.2 var(--display); letter-spacing: -.03em; }
+.ops-role-grid span { color: var(--muted); }
+
+.ops-card { padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.ops-card h2 { font-size: 1.35rem; margin-bottom: 8px; }
+.ops-card > p { color: var(--muted); }
+.ops-form { display: grid; gap: 13px; }
+.ops-form p { margin: 0; }
+.ops-form textarea {
+  width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px;
+  background: var(--page); color: var(--ink); font: 400 1rem/1.45 var(--body); resize: vertical;
+}
+.ops-form-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; }
+.ops-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ops-actions .primary, .ops-actions .secondary { min-height: 40px; padding: 7px 14px; font-size: .92rem; text-decoration: none; display: inline-flex; align-items: center; }
+.primary.is-danger { background: #a12533; }
+.primary.is-danger:hover { background: #7f1a27; }
+.secondary:disabled, .primary:disabled { opacity: .6; cursor: default; }
+
+.ops-shell {
+  display: grid; grid-template-columns: 230px minmax(0, 1fr); align-items: start; gap: 22px;
+  margin-block: 24px 40px;
+}
+.ops-sidebar {
+  position: sticky; top: 16px; display: grid; gap: 14px; padding: 18px;
+  border: 1px solid var(--line); border-radius: 18px; background: var(--surface);
+}
+.ops-role-label { margin: 0; color: var(--blue); font-size: .78rem; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+.ops-user { margin: -10px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+.ops-sidebar nav { display: grid; gap: 3px; }
+.ops-sidebar nav a { padding: 9px 11px; border-radius: 10px; color: var(--ink); text-decoration: none; font-weight: 600; }
+.ops-sidebar nav a:hover { background: var(--page); }
+.ops-sidebar nav a[aria-current="page"] { background: var(--tint); color: var(--blue-deep); }
+.ops-sidebar .text-button { justify-self: start; }
+.ops-property-switch select { height: 44px; font-size: .95rem; }
+
+.ops-work { min-width: 0; }
+.ops-head { display: flex; align-items: end; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+.ops-head .eyebrow { margin-bottom: 8px; }
+.ops-head h1 { font-size: clamp(2rem, 4vw, 3rem); margin: 0; overflow-wrap: anywhere; }
+.ops-head-actions .primary { min-height: 44px; }
+.ops-section { font-size: 1.2rem; margin: 22px 0 10px; }
+.ops-section:first-child { margin-top: 0; }
+
+.ops-flash { margin: 0 0 14px; padding: 11px 14px; border-radius: 11px; background: #e6f4ec; color: #155234; font-weight: 600; }
+.ops-flash.is-error { background: #fbe9eb; color: #8d1f2c; }
+.ops-empty { padding: 28px 18px; text-align: center; color: var(--muted); border: 1px dashed #aab5d5; border-radius: 16px; background: var(--surface); }
+
+.ops-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.ops-tile {
+  display: grid; gap: 4px; align-content: start; padding: 16px; min-height: 112px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); text-decoration: none;
+}
+.ops-tile:hover { border-color: #8e9ff2; }
+.ops-tile strong { font: 700 2rem/1 var(--display); letter-spacing: -.04em; }
+.ops-tile span { color: var(--muted); font-size: .9rem; }
+.ops-tile.is-alert { border-color: #e3b45a; background: #fff8e8; }
+
+.ops-filters { display: flex; flex-wrap: wrap; gap: 10px; }
+.ops-filter { margin-bottom: 12px; }
+.ops-filter label { width: min(240px, 100%); }
+.ops-filter select, .ops-filter input { height: 42px; font-size: .95rem; background-color: var(--surface); }
+
+.ops-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ops-item {
+  display: flex; justify-content: space-between; gap: 16px; padding: 15px 16px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow-wrap: anywhere;
+}
+.ops-item-main { min-width: 0; }
+.ops-item h3 { font-size: 1.12rem; }
+.ops-item h3 a { color: inherit; text-underline-offset: 3px; }
+.ops-item p { margin: 3px 0 0; }
+.ops-meta { color: var(--muted); font-size: .86rem; }
+.ops-item-side { display: grid; justify-items: end; align-content: start; gap: 10px; flex: none; }
+.ops-item-side .ops-actions { justify-content: end; }
+
+.ops-badge { display: inline-block; padding: 4px 9px; border-radius: 8px; font-size: .82rem; font-weight: 700; white-space: nowrap; background: var(--tint); color: var(--blue-deep); }
+.ops-badge[data-tone="ok"] { background: #e3f3ea; color: #155234; }
+.ops-badge[data-tone="warn"] { background: #fff1d6; color: #7a4a00; }
+.ops-badge[data-tone="bad"] { background: #fbe4e7; color: #8d1f2c; }
+.ops-badge[data-tone="muted"] { background: #eceef3; color: #4a5470; }
+
+.ops-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; color: var(--muted); font-size: .9rem; }
+.ops-pager a { min-height: 40px; display: inline-flex; align-items: center; text-decoration: none; }
+
+.ops-detail { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 16px; align-items: start; }
+.ops-detail .ops-card > p { color: var(--ink); }
+.ops-timeline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); display: grid; gap: 14px; }
+.ops-timeline p { margin: 0 0 4px; }
+
+/* Pilihan fasilitas */
+.ops-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin: 0; padding: 0; border: 0; }
+.ops-checks legend { margin-bottom: 4px; color: var(--muted); font-size: .86rem; text-transform: capitalize; }
+.ops-checks label { display: flex; align-items: center; gap: 9px; min-height: 36px; font-size: .95rem; font-weight: 500; }
+.ops-checks input { width: 18px; height: 18px; flex: none; accent-color: var(--blue); }
+
+.ops-stack { display: grid; gap: 14px; }
+.ops-card .summary { margin: 12px 0; }
+.ops-card .summary dd { overflow-wrap: anywhere; white-space: pre-line; }
+.ops-item-side > .secondary { min-height: 40px; padding: 7px 14px; font-size: .92rem; text-decoration: none; }
+.ops-item h2 a { color: inherit; text-underline-offset: 3px; }
+
+.ops-dialog { width: min(520px, calc(100% - 26px)); }
+.ops-dialog .ops-form { margin-top: 14px; }
+
+@media (max-width: 900px) {
+  .ops-shell { grid-template-columns: 1fr; }
+  .ops-sidebar { position: static; grid-template-columns: 1fr auto; align-items: center; }
+  .ops-user { margin: 0; }
+  .ops-sidebar nav { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+  .ops-sidebar nav a { white-space: nowrap; }
+  .ops-property-switch { grid-column: 1 / -1; }
+  .ops-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ops-detail { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .ops-role-grid { grid-template-columns: 1fr; }
+  .ops-item { flex-direction: column; }
+  .ops-item-side { justify-items: start; }
+  .ops-item-side .ops-actions { justify-content: start; }
+  .ops-form-row { grid-template-columns: 1fr 1fr; }
+  .ops-form-row label:first-child { grid-column: 1 / -1; }
+  .ops-head { flex-wrap: wrap; }
+}
+
+/* Header: tautan Operasional + akun penyewa harus muat di layar HP. */
+.account-link { white-space: nowrap; }
+@media (max-width: 560px) {
+  .header-inner { flex-wrap: wrap; row-gap: 4px; padding-block: 10px; }
+  .header-actions { gap: 12px; margin-left: auto; font-size: .92rem; }
+  .header-actions .demo { font-size: .78rem; padding: 4px 9px; }
+  .demo-detail { display: none; }
+  #account-nav .secondary { min-height: 36px; padding: 6px 12px; }
+}

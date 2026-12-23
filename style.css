@@ -203,9 +203,17 @@ dialog::backdrop { background: #151f46ad; }
 .form-error { color: #a12533; }
 .booking-actions { flex-wrap: wrap; margin-top: 14px; }
 .booking-actions a { display: inline-block; text-decoration: none; }
-.booking-row { flex-wrap: wrap; }
-.booking-row h2 { font-size: clamp(1.15rem, 4vw, 1.55rem); }
-.booking-status { padding: 5px 10px; border-radius: 9px; background: var(--tint); color: var(--blue-deep); font-size: .88rem; font-weight: 650; }
+.account-forms .fine { margin: 0; }
+.sort { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.sort select { width: auto; height: 40px; font-size: .9rem; background-color: var(--surface); }
+
+.tenant { padding-block: 25px 50px; }
+.tenant h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); margin: 0; overflow-wrap: anywhere; }
+.tenant .ops-item h2 { font-size: 1.2rem; }
+.tenant-tabs { display: flex; gap: 6px; margin-bottom: 20px; }
+.tenant-tabs a { padding: 9px 14px; border-radius: 10px; font-weight: 650; text-decoration: none; }
+.tenant-tabs a:hover { background: var(--surface); }
+.tenant-tabs a[aria-current="page"] { background: var(--tint); color: var(--blue-deep); }
 @media (max-width: 380px) {
   #account-nav { gap: 7px; }
   #account-nav .secondary { padding-inline: 10px; }
